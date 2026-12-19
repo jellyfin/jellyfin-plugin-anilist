@@ -234,14 +234,25 @@ namespace Jellyfin.Plugin.AniList.Providers.AniList
         }
 
         /// <summary>
-        /// API call to search a title and return the first result
+        /// Prefer an exact title match, falling back to the first search result.
         /// </summary>
         /// <param name="title"></param>
         /// <param name="cancellationToken"></param>
         /// <returns></returns>
         public async Task<MediaSearchResult> Search_GetSeries(string title, CancellationToken cancellationToken)
         {
-            return (await Search_GetSeries_list(title, cancellationToken).ConfigureAwait(false)).FirstOrDefault();
+            static string Normalize(string value) => value?.Trim().Replace('’', '\'').Replace('ʼ', '\'');
+
+            var query = Normalize(title);
+            var results = await Search_GetSeries_list(query, cancellationToken).ConfigureAwait(false);
+
+            bool Matches(string candidate) =>
+                !string.IsNullOrEmpty(query) && string.Equals(query, Normalize(candidate), StringComparison.OrdinalIgnoreCase);
+
+            return results.FirstOrDefault(result =>
+                Matches(result.title?.english) ||
+                Matches(result.title?.romaji) ||
+                Matches(result.title?.native)) ?? results.FirstOrDefault();
         }
 
         /// <summary>
